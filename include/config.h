@@ -11,19 +11,31 @@
 #include <FastLED.h>
 
 // ---------------------------------------------------------------- hardware --
-constexpr uint8_t PIN_LED_DATA    = 10;   // WS2812D DIN (through 330 ohm)
+constexpr uint8_t PIN_LED_DATA    = 10;   // strip DIN (through 330 ohm)
 constexpr uint8_t PIN_BTN_MODE    = 3;    // left switch, to GND
 constexpr uint8_t PIN_BTN_LIGHT   = 4;    // right switch, to GND
-constexpr uint8_t NUM_LEDS        = 3;
+
+// The three Triforce pieces, as seen from the front.
+enum Piece : uint8_t {
+  PIECE_DIN    = 0,   // TOP   - power
+  PIECE_NAYRU  = 1,   // LEFT  - wisdom
+  PIECE_FARORE = 2,   // RIGHT - courage
+  PIECE_COUNT  = 3
+};
+
+// LED strip: each piece is lit by a segment of LEDS_PER_PIECE consecutive
+// LEDs that always show the same color (they behave as one light).
+constexpr uint8_t LEDS_PER_PIECE  = 2;
+
+// Order of the segments along the strip, starting at the end wired to
+// GPIO 10: left (Nayru) -> top (Din) -> right (Farore).
+constexpr Piece STRIP_ORDER[PIECE_COUNT] = { PIECE_NAYRU, PIECE_DIN, PIECE_FARORE };
+
+constexpr uint8_t NUM_LEDS        = LEDS_PER_PIECE * PIECE_COUNT;
 
 // >>> NOT VERIFIED ON THE HARDWARE - run the led_test env to find out. <<<
-// Wire color order of the WS2812D. 5 mm parts are often RGB, SMD ones GRB.
-constexpr EOrder LED_COLOR_ORDER  = RGB;
-
-// >>> NOT VERIFIED ON THE HARDWARE - run the led_test env to find out. <<<
-// Which LED in the chain (0 = first after GPIO 10) sits behind each piece.
-//                                      { TOP/Din, LEFT/Nayru, RIGHT/Farore }
-constexpr uint8_t PIECE_TO_LED[3]     = { 0,       1,          2 };
+// Wire color order of the strip LEDs. WS2812B/SMD strips are almost always GRB.
+constexpr EOrder LED_COLOR_ORDER  = GRB;
 
 // Power limiter (safety net, FastLED scales everything down if exceeded).
 constexpr uint8_t  LED_VOLTS          = 5;
@@ -35,7 +47,7 @@ constexpr float WHITE_BALANCE_R = 1.00f;
 constexpr float WHITE_BALANCE_G = 1.00f;
 constexpr float WHITE_BALANCE_B = 1.00f;
 
-// FastLED temporal dithering. Off: with 3 LEDs at low levels it flickers.
+// FastLED temporal dithering. Off: with few LEDs at low levels it flickers.
 constexpr bool LED_DITHER         = false;
 
 // ------------------------------------------------------------------ timing --

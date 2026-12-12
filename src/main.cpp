@@ -1,5 +1,6 @@
 // =============================================================================
-//  Triforce desk lamp - ESP32-C3 Super Mini, 3x WS2812D, 2 MX switches.
+//  Triforce desk lamp - ESP32-C3 Super Mini, WS2812B strip (2 LEDs per piece),
+//  2 MX switches.
 //
 //  main.cpp: LED output, lamp state machine, input handling, intro, sleep
 //  timer, save policy, and the LED_TEST hardware check.
@@ -24,17 +25,21 @@
 #include "scenes.h"
 #include "storage.h"
 
-static_assert(PIECE_TO_LED[0] < NUM_LEDS && PIECE_TO_LED[1] < NUM_LEDS && PIECE_TO_LED[2] < NUM_LEDS,
-              "PIECE_TO_LED entries must be LED indices 0..2");
-static_assert(PIECE_TO_LED[0] != PIECE_TO_LED[1] && PIECE_TO_LED[0] != PIECE_TO_LED[2] &&
-              PIECE_TO_LED[1] != PIECE_TO_LED[2],
-              "PIECE_TO_LED must map each piece to a different LED");
+static_assert(STRIP_ORDER[0] != STRIP_ORDER[1] && STRIP_ORDER[0] != STRIP_ORDER[2] &&
+              STRIP_ORDER[1] != STRIP_ORDER[2],
+              "STRIP_ORDER must list each piece exactly once");
+static_assert(LEDS_PER_PIECE >= 1, "LEDS_PER_PIECE must be at least 1");
 static_assert(BRI_MIN > 0.0f && BRI_MIN < BRI_MAX && BRI_MAX <= 1.0f, "bad brightness limits");
 
 // ============================================================= shared bits ===
 static CRGB leds[NUM_LEDS];
 static Button btnMode;    // left
 static Button btnLight;   // right
+
+// Paint every LED of strip segment `seg` with the same color.
+static void fillSegment(uint8_t seg, const CRGB& c) {
+  for (uint8_t k = 0; k < LEDS_PER_PIECE; k++) leds[seg * LEDS_PER_PIECE + k] = c;
+}
 
 // Timestamped log line: "[  12.345] message"
 static void logMsg(const char* fmt, ...) {
@@ -73,40 +78,48 @@ static const char* colorOrderName(EOrder o) {
 // =============================================================== LED TEST ===
 #ifdef LED_TEST
 //
-// Shows pure red on LED 0, green on LED 1, blue on LED 2 (chain indices, not
-// pieces). A tap on either button steps through "only LED n lit (white)"
-// views to identify the chain order independently of the color order.
+// Works on strip SEGMENTS (LEDS_PER_PIECE LEDs each, counted from the GPIO 10
+// end), not on pieces, so it checks the wiring rather than trusting config.
+// Default view: pure red on segment 0, green on segment 1, blue on segment 2.
+// A tap on either button steps through "only segment n lit (white)" views to
+// check the strip order independently of the color order.
 // Button events are logged too, to check the switch wiring.
 //
-static uint8_t testView = 0;   // 0 = RGB pattern, 1..3 = only LED (n-1), white
+static uint8_t testView = 0;   // 0 = RGB pattern, 1..3 = only segment (n-1), white
 
 static void testShow() {
   FastLED.clear();
   if (testView == 0) {
-    leds[0] = CRGB(LED_TEST_VALUE, 0, 0);
-    leds[1] = CRGB(0, LED_TEST_VALUE, 0);
-    leds[2] = CRGB(0, 0, LED_TEST_VALUE);
+    fillSegment(0, CRGB(LED_TEST_VALUE, 0, 0));
+    fillSegment(1, CRGB(0, LED_TEST_VALUE, 0));
+    fillSegment(2, CRGB(0, 0, LED_TEST_VALUE));
   } else {
-    leds[testView - 1] = CRGB(LED_TEST_VALUE, LED_TEST_VALUE, LED_TEST_VALUE);
+    fillSegment(testView - 1, CRGB(LED_TEST_VALUE, LED_TEST_VALUE, LED_TEST_VALUE));
   }
   FastLED.show();
 }
 
 static void testPrint() {
+  static const char* COLOR[PIECE_COUNT] = { "RED", "GREEN", "BLUE" };
   Serial.println();
-  Serial.printf("=== LED TEST  (LED_COLOR_ORDER = %s) ===\n", colorOrderName(LED_COLOR_ORDER));
+  Serial.printf("=== LED TEST  (LED_COLOR_ORDER = %s, %u LEDs per piece) ===\n",
+                colorOrderName(LED_COLOR_ORDER), LEDS_PER_PIECE);
   if (testView == 0) {
-    Serial.println("Sending:  LED 0 (first, wired to GPIO 10) = RED");
-    Serial.println("          LED 1 (middle)                  = GREEN");
-    Serial.println("          LED 2 (last)                    = BLUE");
-    Serial.println("Color order: with LED_COLOR_ORDER = RGB, the colors you SEE on");
-    Serial.println("  LED 0, 1, 2 spell the correct order (green, red, blue -> GRB).");
-    Serial.println("  Once correct, LED 0/1/2 look red/green/blue.");
+    for (uint8_t s = 0; s < PIECE_COUNT; s++)
+      Serial.printf("Segment %u (LEDs %u-%u) = %-5s  -> should be behind %s\n", s,
+                    s * LEDS_PER_PIECE, s * LEDS_PER_PIECE + LEDS_PER_PIECE - 1, COLOR[s],
+                    pieceName(STRIP_ORDER[s]));
+    Serial.println("Color order: if the pieces don't show red/green/blue as listed, set");
+    Serial.println("  LED_COLOR_ORDER = RGB and re-run: the colors you then SEE on");
+    Serial.println("  segments 0, 1, 2 spell the correct order (green, red, blue -> GRB).");
   } else {
-    Serial.printf("Only LED %u is lit (white). Which piece is it?\n", testView - 1);
+    const uint8_t s = testView - 1;
+    Serial.printf("Only segment %u (LEDs %u-%u) is lit white -> should be behind %s\n", s,
+                  s * LEDS_PER_PIECE, s * LEDS_PER_PIECE + LEDS_PER_PIECE - 1,
+                  pieceName(STRIP_ORDER[s]));
   }
-  Serial.println("Chain order: tap a button to light LEDs one at a time, then set");
-  Serial.println("  PIECE_TO_LED = { LED behind TOP/Din, LED behind LEFT/Nayru, LED behind RIGHT/Farore }");
+  Serial.println("Strip order: tap a button to light one segment at a time; if a");
+  Serial.println("  different piece lights up, fix STRIP_ORDER in config.h.");
   Serial.println("Buttons: presses are logged below (MODE = GPIO 3, LIGHT = GPIO 4).");
 }
 
@@ -415,13 +428,14 @@ static void updateState(uint32_t now, uint32_t dt) {
 }
 
 // --------------------------------------------------------------- rendering ---
+// One color per piece -> every LED of that piece's strip segment.
 static void outputPieces(const RGBf px[PIECE_COUNT]) {
   auto to8 = [](float x) -> uint8_t { return (uint8_t)(clamp01(x) * 255.0f + 0.5f); };
-  for (uint8_t p = 0; p < PIECE_COUNT; p++) {
-    CRGB& c = leds[PIECE_TO_LED[p]];
-    c.r = to8(px[p].r * WHITE_BALANCE_R);
-    c.g = to8(px[p].g * WHITE_BALANCE_G);
-    c.b = to8(px[p].b * WHITE_BALANCE_B);
+  for (uint8_t seg = 0; seg < PIECE_COUNT; seg++) {
+    const RGBf& c = px[STRIP_ORDER[seg]];
+    fillSegment(seg, CRGB(to8(c.r * WHITE_BALANCE_R),
+                          to8(c.g * WHITE_BALANCE_G),
+                          to8(c.b * WHITE_BALANCE_B)));
   }
   FastLED.show();
 }
@@ -541,9 +555,9 @@ void setup() {
   btnMode.begin(PIN_BTN_MODE);
   btnLight.begin(PIN_BTN_LIGHT);
 
-  logMsg("Triforce lamp booting (color order %s, pieces->LEDs Din:%u Nayru:%u Farore:%u)",
-       colorOrderName(LED_COLOR_ORDER), PIECE_TO_LED[PIECE_DIN], PIECE_TO_LED[PIECE_NAYRU],
-       PIECE_TO_LED[PIECE_FARORE]);
+  logMsg("Triforce lamp booting (color order %s, %u LEDs, strip: %s -> %s -> %s)",
+       colorOrderName(LED_COLOR_ORDER), NUM_LEDS, pieceName(STRIP_ORDER[0]),
+       pieceName(STRIP_ORDER[1]), pieceName(STRIP_ORDER[2]));
   loadSettings();
 
   // First hold heads toward the far end of the range.

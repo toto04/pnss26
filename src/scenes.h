@@ -7,8 +7,7 @@
 #pragma once
 #include "rgbf.h"
 
-enum Piece : uint8_t { PIECE_DIN = 0, PIECE_NAYRU = 1, PIECE_FARORE = 2, PIECE_COUNT = 3 };
-// TOP = Din, LEFT = Nayru, RIGHT = Farore (as seen from the front).
+// Pieces (Piece / PIECE_COUNT) are defined in config.h.
 
 enum SceneId : uint8_t {
   SCENE_GODDESSES = 0,

@@ -1,19 +1,27 @@
 # Triforce desk lamp firmware
 
-Firmware for an ESP32-C3 Super Mini driving three WS2812D LEDs, one behind each Triforce piece, with two Cherry MX switches.
+Firmware for an ESP32-C3 Super Mini driving a short WS2812B LED strip (two LEDs behind each Triforce piece) with two Cherry MX switches.
 It's a PlatformIO project using the Arduino framework and FastLED.
 
 ## Wiring
 
 | What | ESP32-C3 Super Mini pin | Notes |
 |---|---|---|
-| WS2812D chain DIN | GPIO 10 | through a 330 Ω series resistor |
-| WS2812D VDD | 5V | power comes from the USB-C port |
-| WS2812D GND | GND | |
+| Strip DIN | GPIO 10 | through a 330 Ω series resistor, placed close to the board |
+| Strip 5V | 5V | power comes from the USB-C port |
+| Strip GND | GND | |
 | Mode switch (left) | GPIO 3 → switch → GND | internal pull-up, active low |
 | Light switch (right) | GPIO 4 → switch → GND | internal pull-up, active low |
 
-The LEDs are chained DIN → DOUT. The pieces, seen from the front, are TOP = Din (red), LEFT = Nayru (blue) and RIGHT = Farore (green).
+The strip has 6 LEDs, 2 per piece. Each pair always shows the same color and acts as one light. Starting from the end wired to GPIO 10, the strip runs:
+
+```
+GPIO 10 ─[330Ω]─> LED0 LED1 ──> LED2 LED3 ──> LED4 LED5
+                  LEFT/Nayru     TOP/Din       RIGHT/Farore
+```
+
+The pieces, seen from the front, are TOP = Din (red), LEFT = Nayru (blue) and RIGHT = Farore (green).
+If you rewire the strip, change `STRIP_ORDER` in `config.h`. If you change how many LEDs light each piece, change `LEDS_PER_PIECE`.
 
 ## Build and flash
 
@@ -28,20 +36,18 @@ The board uses its native USB (CDC). If an upload can't find the port, hold **BO
 
 All tunables are in [`include/config.h`](include/config.h): pins, timings, colors, brightness limits and animation parameters.
 
-## First run: LED_TEST (color order and chain order)
+## First run: LED_TEST (color order and strip order)
 
-The color order and the chain order haven't been checked on the real hardware yet. Check them once:
+The color order hasn't been checked on the real strip yet, so check it once. The same test also confirms the strip order:
 
 ```sh
 pio run -e led_test -t upload && pio device monitor
 ```
 
-The test build (`-DLED_TEST`) sends pure **red to LED 0**, **green to LED 1** and **blue to LED 2**. LED 0 is the first LED after GPIO 10. The test prints instructions to the serial monitor and logs every button press, so it also checks the switch wiring.
+The test build (`-DLED_TEST`) works on strip segments of 2 LEDs each, counted from the GPIO 10 end. It sends pure **red to segment 0**, **green to segment 1** and **blue to segment 2**. It prints which piece each segment should be behind, and logs every button press, so it also checks the switch wiring.
 
-1. **Color order.** With the default `LED_COLOR_ORDER = RGB`, read the colors you actually see on LEDs 0, 1 and 2. In that order, they spell the correct setting. For example, green / red / blue means `GRB`.
-   Set `LED_COLOR_ORDER` in `config.h`. When it's correct, the test shows red, green and blue in that order.
-2. **Chain order.** Tap either button to step through "only LED 0", "only LED 1" and "only LED 2". Each lights white, so this works even before the colors are right. Note which piece lights up each time, then set
-   `PIECE_TO_LED = { LED behind TOP/Din, LED behind LEFT/Nayru, LED behind RIGHT/Farore }`.
+1. **Color order.** The default is `LED_COLOR_ORDER = GRB`, which is right for almost all WS2812B strips. If it's correct, Nayru shows red, Din green and Farore blue. If not, set `LED_COLOR_ORDER = RGB` and run the test again. The colors you then see on segments 0, 1 and 2, in that order, spell the correct setting. For example, green / red / blue means `GRB`.
+2. **Strip order.** Tap either button to light one segment at a time in white, so this works even before the colors are right. The serial log says which piece should light up. If a different one does, fix `STRIP_ORDER`.
 3. Flash the normal firmware with `pio run -t upload`.
 
 ## Controls
