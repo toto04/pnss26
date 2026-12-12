@@ -12,8 +12,8 @@
 
 // ---------------------------------------------------------------- hardware --
 constexpr uint8_t PIN_LED_DATA    = 10;   // strip DIN (through 330 ohm)
-constexpr uint8_t PIN_BTN_MODE    = 3;    // left switch, to GND
-constexpr uint8_t PIN_BTN_LIGHT   = 4;    // right switch, to GND
+constexpr uint8_t PIN_BTN_MODE    = 4;    // left switch, to GND
+constexpr uint8_t PIN_BTN_LIGHT   = 3;    // right switch, to GND
 
 // The three Triforce pieces, as seen from the front.
 enum Piece : uint8_t {

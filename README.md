@@ -10,8 +10,8 @@ It's a PlatformIO project using the Arduino framework and FastLED.
 | Strip DIN | GPIO 10 | through a 330 Ω series resistor, placed close to the board |
 | Strip 5V | 5V | power comes from the USB-C port |
 | Strip GND | GND | |
-| Mode switch (left) | GPIO 3 → switch → GND | internal pull-up, active low |
-| Light switch (right) | GPIO 4 → switch → GND | internal pull-up, active low |
+| Mode switch (left) | GPIO 4 → switch → GND | internal pull-up, active low |
+| Light switch (right) | GPIO 3 → switch → GND | internal pull-up, active low |
 
 The strip has 6 LEDs, 2 per piece. Each pair always shows the same color and acts as one light. Starting from the end wired to GPIO 10, the strip runs:
 

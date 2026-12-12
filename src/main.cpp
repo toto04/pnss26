@@ -120,7 +120,7 @@ static void testPrint() {
   }
   Serial.println("Strip order: tap a button to light one segment at a time; if a");
   Serial.println("  different piece lights up, fix STRIP_ORDER in config.h.");
-  Serial.println("Buttons: presses are logged below (MODE = GPIO 3, LIGHT = GPIO 4).");
+  Serial.printf("Buttons: presses are logged below (MODE = GPIO %u, LIGHT = GPIO %u).\n", PIN_BTN_MODE, PIN_BTN_LIGHT);
 }
 
 void setup() {
